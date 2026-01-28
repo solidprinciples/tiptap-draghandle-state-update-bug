@@ -14,8 +14,17 @@
     <button @click="editor.chain().focus().toggleDragHandle().run()">Toggle drag handle</button>
     <button @click="editor.setEditable(!editor.isEditable)">Toggle editable</button>
     <button @click="nested = !nested">Toggle nested</button>
-    <drag-handle :editor="editor" :nested="nestedOptions">
-      <div class="custom-drag-handle" />
+
+    <!-- REPRO: State display to check if updates cause issues -->
+    <div style="padding: 8px; background: #f0f0f0; margin: 8px 0">
+      Hovered pos: {{ hoveredPos }} | Node type: {{ selectedNode?.node?.type }}
+    </div>
+
+    <drag-handle :editor="editor" :nested="nestedOptions" :on-node-change="onNodeChange">
+      <!-- REPRO: Reactive content inside slot -->
+      <div class="custom-drag-handle">
+        {{ hoveredPos }}
+      </div>
     </drag-handle>
   </div>
 
@@ -39,11 +48,23 @@ export default {
     return {
       editor: null,
       nested: true,
+      // REPRO: Track state like user's code
+      hoveredPos: null,
+      selectedNode: null,
     }
   },
   computed: {
     nestedOptions() {
       return this.nested ? NESTED_CONFIG : false
+    },
+  },
+  methods: {
+    // REPRO: Update state on node change (like user's @node-change and @hover)
+    onNodeChange({ node, pos }) {
+      console.log('node-change:', pos, node?.type?.name)
+      this.hoveredPos = pos
+      // Convert to JSONContent to avoid circular references
+      this.selectedNode = { node: node?.toJSON() ?? null, pos }
     },
   },
   mounted() {
