@@ -3,12 +3,15 @@ import './styles.scss'
 import DragHandle from '@tiptap/extension-drag-handle-react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { useState } from 'react'
+import { useCallback,useState } from 'react'
 
 const NESTED_CONFIG = { edgeDetection: { threshold: -16 } }
 
 export default () => {
   const [nested, setNested] = useState(true)
+  // REPRO: Track state like user's code (matching Vue demo)
+  const [hoveredPos, setHoveredPos] = useState(null)
+  const [selectedNode, setSelectedNode] = useState(null)
 
   const editor = useEditor({
     extensions: [StarterKit],
@@ -84,14 +87,45 @@ export default () => {
     setNested(!nested)
   }
 
+  // REPRO: Update state on node change (like user's onNodeChange and onHover)
+  const onNodeChange = useCallback(({ node, pos }) => {
+    console.log('node-change:', pos, node?.type?.name)
+    setHoveredPos(pos)
+    // Convert to JSONContent to avoid circular references
+    setSelectedNode({ node: node?.toJSON() ?? null, pos })
+  }, [])
+
+  if (!editor) {
+    return null
+  }
+
   return (
     <>
       <div>
+        <button onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>H1</button>
+        <button onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>H2</button>
+        <button onClick={() => editor.chain().focus().toggleBold().run()}>Bold</button>
+        <button
+          onClick={() => editor.chain().focus().toggleBulletList().run()}
+          className={editor.isActive('bulletList') ? 'is-active' : ''}
+        >
+          Bullet list
+        </button>
+        <button onClick={() => editor.chain().focus().lockDragHandle().run()}>Lock drag handle</button>
+        <button onClick={() => editor.chain().focus().unlockDragHandle().run()}>Unlock drag handle</button>
+        <button onClick={() => editor.chain().focus().toggleDragHandle().run()}>Toggle drag handle</button>
         <button onClick={toggleEditable}>Toggle editable</button>
         <button onClick={toggleNested}>Toggle nested</button>
       </div>
-      <DragHandle editor={editor} nested={nested ? NESTED_CONFIG : false}>
-        <div className="custom-drag-handle" />
+
+      {/* REPRO: State display to check if updates cause issues */}
+      <div style={{ padding: '8px', background: '#f0f0f0', margin: '8px 0' }}>
+        Hovered pos: {hoveredPos} | Node type: {selectedNode?.node?.type}
+      </div>
+
+      <DragHandle editor={editor} nested={nested ? NESTED_CONFIG : false} onNodeChange={onNodeChange}>
+        {/* REPRO: Reactive content inside slot */}
+        <div className="custom-drag-handle">{hoveredPos}</div>
       </DragHandle>
       <EditorContent editor={editor} />
     </>
